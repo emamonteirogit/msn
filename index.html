@@ -25,7 +25,7 @@
 .ok{background:#e6ffe9;border:1px solid #9be6a8;color:#0a5c1f;padding:8px;border-radius:6px;font-size:13px;margin:8px 0}
 small{color:#5b718c}
 </style></head><body>
-<div class="win"><div class="title">🦋 Windows Live Messenger · MSN 2026 con cuenta · v3</div><div class="body" id="view"></div></div>
+<div class="win"><div class="title">🦋 Windows Live Messenger · MSN 2026 con cuenta · v4</div><div class="body" id="view"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 // ===== PEGÁ TUS DATOS DE SUPABASE =====
@@ -70,14 +70,14 @@ async function doAuth(){
     // ¿nick ocupado?
     const {data:ex} = await sb.from('msn_profiles').select('nick').ilike('nick',nick).maybeSingle();
     if(ex) return renderAuth(`El nick “${nick}” ya está ocupado. Elegí otro.`,true);
-    const {data,error} = await sb.auth.signUp({email,password:pass});
+    const {data,error} = await sb.auth.signUp({email,password:pass, options:{data:{nick}}});
     if(error) return renderAuth(error.message,true);
     let user=data.user;
     if(!user){ // necesita confirmar mail
       return renderAuth('Cuenta creada. Revisá tu mail para confirmar y después entrá con Entrar.',false);
     }
-    const {error:perr} = await sb.from('msn_profiles').insert({id:user.id,email,nick,message:'¡Hola! Estoy en MSN 2009',avatar:'😎',color:'#0058e6',status:'En línea',listening:'',updated_at:new Date().toISOString()});
-    if(perr) return renderAuth('Ese nick ya fue tomado justo ahora. Probá con otro. '+perr.message,true);
+    // El perfil lo crea la base automáticamente con el trigger, esperamos un segundo
+    await new Promise(r=>setTimeout(r,1200));
     await loadMe(user);
   } else {
     const {data,error} = await sb.auth.signInWithPassword({email,password:pass});
