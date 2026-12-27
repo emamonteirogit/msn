@@ -25,7 +25,7 @@
 .ok{background:#e6ffe9;border:1px solid #9be6a8;color:#0a5c1f;padding:8px;border-radius:6px;font-size:13px;margin:8px 0}
 small{color:#5b718c}
 </style></head><body>
-<div class="win"><div class="title">🦋 Windows Live Messenger · MSN 2026 con cuenta · v6</div><div class="body" id="view"></div></div>
+<div class="win"><div class="title">🦋 Windows Live Messenger · MSN 2026 con cuenta · v7</div><div class="body" id="view"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 // ===== PEGÁ TUS DATOS DE SUPABASE =====
@@ -90,8 +90,21 @@ async function loadMe(user){
   let data=null;
   for(let i=0;i<6;i++){ const r=await sb.from('msn_profiles').select('*').eq('id',user.id).maybeSingle(); data=r.data; if(data) break; await new Promise(r=>setTimeout(r,800)); }
   if(!data){
-    view.innerHTML=`<div style="max-width:460px;margin:0 auto"><h2>Tu cuenta ya se creó</h2><p>El nick que pusiste en la primera pantalla ya quedó guardado. Si te muestra esto, es porque esa cuenta se creó antes del arreglo.</p><p><b>Hacé esto:</b><br>1. En Supabase corrén el SQL del trigger<br>2. Borrá este usuario en Authentication > Users<br>3. Volvé a crear la cuenta con el mismo email, contraseña y nick</p><button class="btn" onclick="logout()">Salir de esta cuenta y crearla de nuevo</button></div>`;
-    return;
+    // Si la cuenta existe pero no tiene perfil, lo creamos acá mismo, sin trigger
+    let nick = (user.user_metadata && user.user_metadata.nick) || (user.email||'usuario').split('@')[0];
+    nick = String(nick).trim().slice(0,20) || 'Usuario';
+    let ins = await sb.from('msn_profiles').insert({id:user.id,email:user.email,nick,message:'¡Hola! Estoy en MSN 2009',avatar:'😎',color:'#0058e6',status:'En línea',listening:'',updated_at:new Date().toISOString()});
+    if(ins.error && String(ins.error.message).includes('duplicate')){
+      nick = nick + '_' + Math.floor(Math.random()*99);
+      ins = await sb.from('msn_profiles').insert({id:user.id,email:user.email,nick,message:'¡Hola! Estoy en MSN 2009',avatar:'😎',color:'#0058e6',status:'En línea',listening:'',updated_at:new Date().toISOString()});
+    }
+    if(ins.error){
+      view.innerHTML=`<div style="max-width:460px;margin:0 auto"><h2>No se pudo crear tu perfil</h2><p>${ins.error.message}</p><button class="btn" onclick="logout()">Salir e intentar de nuevo</button></div>`;
+      return;
+    }
+    const r2 = await sb.from('msn_profiles').select('*').eq('id',user.id).maybeSingle();
+    data = r2.data;
+    if(!data) return;
   }
   me=data;
   mainView(); loadAll(); setInterval(loadAll,2500); setInterval(heartbeat,15000);
