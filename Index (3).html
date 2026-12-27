@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MSN 2026 - Con cuenta</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,"Segoe UI",sans-serif;background:linear-gradient(180deg,#8cc3f5,#eaf6ff);min-height:100vh;color:#12233d}
+.win{background:#fff;border:1px solid #1b4f9c;border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,30,80,.28);max-width:900px;margin:16px auto}
+.title{background:linear-gradient(180deg,#5aa9f5,#084cb0);color:#fff;padding:10px;font-weight:bold;display:flex;gap:8px;align-items:center}
+.body{padding:16px}.field{width:100%;padding:9px;border:1px solid #8fb6dd;border-radius:4px;margin:4px 0 10px}
+.btn{background:linear-gradient(180deg,#ffdf7e,#ffaa1e);border:1px solid #a86a00;border-radius:6px;padding:10px;width:100%;font-weight:bold;cursor:pointer}
+.btn2{background:linear-gradient(180deg,#fff,#bcd9fa);border:1px solid #6b9ed6;border-radius:6px;padding:7px 10px;font-weight:bold;cursor:pointer}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1}.tabs button.active{background:#ffdf7e}
+.contact{padding:10px;border-bottom:1px solid #e8f1fb;cursor:pointer}.contact:hover{background:#e7f2ff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22b33a;margin-right:6px}
+#chat{height:320px;overflow:auto;background:#f2f8ff;padding:10px}.bubble{background:#fff;border:1px solid #c6dcf5;border-radius:10px;padding:7px 9px;margin:6px 0;max-width:88%}
+.mine{margin-left:auto;background:#fffdf0}.shake{animation:s .5s}@keyframes s{25%{transform:translate(-8px,3px)}50%{transform:translate(8px,-4px)}75%{transform:translate(-5px,2px)}}
+.buddies{width:110px;height:80px;position:relative;margin:10px auto}.buddy{width:62px;height:62px;border-radius:50%;position:absolute;box-shadow:inset -8px -10px 18px rgba(0,0,0,.25), inset 6px 8px 12px rgba(255,255,255,.7);border:2px solid rgba(255,255,255,.8)}
+.b1{background:radial-gradient(circle at 30% 30%,#b8ff9e,#22c55e 55%,#0ea5e9);left:0;animation:orbit1 2.2s ease-in-out infinite alternate}
+.b2{background:radial-gradient(circle at 30% 30%,#bcd6ff,#2563eb 55%,#0ea5e9);right:0;animation:orbit2 2.2s ease-in-out infinite alternate}
+@keyframes orbit1{from{transform:translate(0,0) scale(1)}to{transform:translate(18px,-6px) scale(.92)}}
+@keyframes orbit2{from{transform:translate(0,0) scale(.92)}to{transform:translate(-18px,6px) scale(1)}}
+.splash{text-align:center;padding:26px 16px}.toast{position:fixed;right:12px;bottom:12px;background:#fff;border:1px solid #1b4f9c;border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:99;display:none;max-width:280px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:12px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.err{background:#ffe9e9;border:1px solid #ffb3b3;color:#8b1111;padding:8px;border-radius:6px;font-size:13px;margin:8px 0}
+.ok{background:#e6ffe9;border:1px solid #9be6a8;color:#0a5c1f;padding:8px;border-radius:6px;font-size:13px;margin:8px 0}
+small{color:#5b718c}
+</style></head><body>
+<div class="win"><div class="title">🦋 Windows Live Messenger · MSN 2026 con cuenta</div><div class="body" id="view"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// ===== PEGÁ TUS DATOS DE SUPABASE =====
+const SUPABASE_URL = "PEGAR_TU_SUPABASE_URL";
+const SUPABASE_ANON_KEY = "PEGAR_TU_ANON_KEY";
+// ======================================
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let me=null, myId=null, selected=null, selectedId=null, profiles=[], messages=[], contacts=[], requests=[];
+const view=document.getElementById('view');
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showToast(html){const t=document.getElementById('toast');t.innerHTML=html;t.style.display='block';setTimeout(()=>t.style.display='none',4200)}
+function buddiesHTML(w=110){return `<div class="buddies" style="width:${w}px;height:${Math.round(w*0.72)}px"><div class="buddy b1" style="width:${Math.round(w*0.56)}px;height:${Math.round(w*0.56)}px"></div><div class="buddy b2" style="width:${Math.round(w*0.56)}px;height:${Math.round(w*0.56)}px"></div></div>`}
+
+// Splash
+view.innerHTML=`<div class="splash">${buddiesHTML(140)}<h2 style="color:#0b4aa8;margin:6px 0">MSN Messenger</h2><p>Conectando con tu cuenta…</p></div>`;
+setTimeout(authView, 1600);
+
+let mode='login';
+async function authView(){
+  const {data:{user}} = await sb.auth.getUser();
+  if(user){ await loadMe(user); return; }
+  renderAuth();
+}
+function renderAuth(msg='', isErr=false){
+  view.innerHTML=`<div style="max-width:460px;margin:0 auto">
+  ${buddiesHTML(120)}
+  <h2 style="color:#0b4aa8;text-align:center;margin:4px 0">¡Hola! Entrá con tu cuenta</h2>
+  <p style="text-align:center;font-size:13px">Tu nick queda reservado con tu email. Nadie más puede usarlo.</p>
+  <div class="tabs"><button class="btn2 ${mode==='login'?'active':''}" onclick="setMode('login')">Entrar</button><button class="btn2 ${mode==='signup'?'active':''}" onclick="setMode('signup')">Crear cuenta</button></div>
+  ${msg?`<div class="${isErr?'err':'ok'}">${esc(msg)}</div>`:''}
+  <label>Email</label><input class="field" id="email" type="email" placeholder="tu@mail.com">
+  <label>Contraseña</label><input class="field" id="pass" type="password" placeholder="Mínimo 6 caracteres">
+  <div id="nickBox" style="display:${mode==='signup'?'block':'none'}"><label>Nick (único, no se puede repetir)</label><input class="field" id="nick" placeholder="Ej: Agus_2009" maxlength="20"></div>
+  <button class="btn" onclick="doAuth()">${mode==='signup'?'Crear mi cuenta y reservar nick':'Entrar a MSN'}</button>
+  <p style="font-size:12px;text-align:center">Si ya tenés cuenta, usá el mismo email y contraseña. Si alguien intenta usar tu nick, le va a decir que ya está ocupado.</p></div>`;
+}
+function setMode(m){mode=m;renderAuth()}
+async function doAuth(){
+  const email=document.getElementById('email').value.trim();
+  const pass=document.getElementById('pass').value;
+  const nick=(document.getElementById('nick')?.value||'').trim();
+  if(!email||!pass) return renderAuth('Falta email o contraseña',true);
+  if(mode==='signup'){
+    if(!nick) return renderAuth('Elegí un nick para reservarlo',true);
+    if(nick.length<3) return renderAuth('El nick tiene que tener al menos 3 letras',true);
+    // ¿nick ocupado?
+    const {data:ex} = await sb.from('msn_profiles').select('nick').ilike('nick',nick).maybeSingle();
+    if(ex) return renderAuth(`El nick “${nick}” ya está ocupado. Elegí otro.`,true);
+    const {data,error} = await sb.auth.signUp({email,password:pass});
+    if(error) return renderAuth(error.message,true);
+    let user=data.user;
+    if(!user){ // necesita confirmar mail
+      return renderAuth('Cuenta creada. Revisá tu mail para confirmar y después entrá con Entrar.',false);
+    }
+    const {error:perr} = await sb.from('msn_profiles').insert({id:user.id,email,nick,message:'¡Hola! Estoy en MSN 2009',avatar:'😎',color:'#0058e6',status:'En línea',listening:'',updated_at:new Date().toISOString()});
+    if(perr) return renderAuth('Ese nick ya fue tomado justo ahora. Probá con otro. '+perr.message,true);
+    await loadMe(user);
+  } else {
+    const {data,error} = await sb.auth.signInWithPassword({email,password:pass});
+    if(error) return renderAuth('Email o contraseña incorrectos. ¿Creaste la cuenta con ese mail?',true);
+    await loadMe(data.user);
+  }
+}
+async function loadMe(user){
+  myId=user.id;
+  const {data} = await sb.from('msn_profiles').select('*').eq('id',user.id).maybeSingle();
+  if(!data){
+    // Cuenta vieja sin perfil: pedir nick
+    view.innerHTML=`<div style="max-width:460px;margin:0 auto"><h2>Te falta elegir tu nick</h2><label>Nick único</label><input class="field" id="nick2" placeholder="Ej: Agus_2009"><button class="btn" onclick="createProfile()">Reservar nick</button><div id="m"></div></div>`;
+    return;
+  }
+  me=data;
+  mainView(); loadAll(); setInterval(loadAll,2500); setInterval(heartbeat,15000);
+}
+async function createProfile(){
+  const nick=document.getElementById('nick2').value.trim();
+  if(!nick) return;
+  const {data:ex}=await sb.from('msn_profiles').select('nick').ilike('nick',nick).maybeSingle();
+  if(ex){document.getElementById('m').innerHTML=`<div class="err">Nick ocupado</div>`;return}
+  const {data:{user}}=await sb.auth.getUser();
+  await sb.from('msn_profiles').insert({id:user.id,email:user.email,nick,message:'¡Hola! Estoy en MSN 2009',avatar:'😎',color:'#0058e6',status:'En línea',updated_at:new Date().toISOString()});
+  loadMe(user);
+}
+async function heartbeat(){ if(me){ await sb.from('msn_profiles').update({updated_at:new Date().toISOString()}).eq('id',myId); } }
+async function loadAll(){
+  if(!me) return;
+  const p=await sb.from('msn_profiles').select('*');
+  profiles=p.data||[];
+  const c=await sb.from('msn_contacts').select('*').or(`requester_id.eq.${myId},target_id.eq.${myId}`);
+  contacts=(c.data||[]).filter(x=>x.status==='accepted');
+  requests=(c.data||[]).filter(x=>x.status==='pending' && x.target_id===myId);
+  const m=await sb.from('msn_messages').select('*').order('created_at',{ascending:true}).limit(200);
+  const oldLen=messages.length; messages=m.data||[];
+  if(messages.length>oldLen){ const last=messages[messages.length-1]; if(last.to_id===myId && last.type==='nudge'){ showToast(`${buddiesHTML(54)} ⚡ <b>${esc(last.from_nick)}</b> te mandó un zumbido`); document.querySelector('.win').classList.add('shake'); setTimeout(()=>document.querySelector('.win').classList.remove('shake'),550); } }
+  renderMain();
+}
+function getProfile(id){ return profiles.find(p=>p.id===id) }
+function isOnline(p){ return p && (Date.now()-new Date(p.updated_at).getTime()<45000) }
+function mainView(){
+  view.innerHTML=`<div class="grid"><div><div style="display:flex;gap:10px;align-items:center"><div style="font-size:34px">😎</div><div><b style="color:${esc(me.color)}">${esc(me.nick)}</b><br><small>${esc(me.email||'')}</small><br><small>Tu nick está reservado solo para vos</small></div><button class="btn2" style="margin-left:auto" onclick="logout()">Salir</button></div>
+  <hr><b>Solicitudes para hablarte</b><div id="req"></div>
+  <hr><b>Buscar por nick exacto</b><input class="field" id="searchNick" placeholder="Ej: Agus_2009"><button class="btn2" onclick="searchNick()">Buscar y pedir hablarle</button><div id="searchRes"></div>
+  <hr><b>Mis contactos</b><div id="list"></div></div>
+  <div><div id="chatBox"></div></div></div>`;
+}
+function renderMain(){
+  const reqEl=document.getElementById('req'); if(!reqEl) return;
+  reqEl.innerHTML = requests.length? requests.map(r=>{ const pr=getProfile(r.requester_id); return `<div class="contact"><b>${esc(pr?.nick||'Alguien')}</b> quiere hablarte <br><button class="btn2" onclick="respondReq('${r.id}','accepted')">Aceptar</button> <button class="btn2" onclick="respondReq('${r.id}','rejected')">Rechazar</button></div>`}).join('') : '<small>Sin solicitudes pendientes.</small>';
+  const myContacts = contacts.map(c=> c.requester_id===myId? c.target_id : c.requester_id);
+  const listEl=document.getElementById('list');
+  listEl.innerHTML = myContacts.length? myContacts.map(id=>{ const pr=getProfile(id); if(!pr) return ''; return `<div class="contact" onclick="selectChat('${pr.id}','${esc(pr.nick)}')"><span class="dot" style="background:${isOnline(pr)?'#22b33a':'#9aa7b8'}"></span><b>${esc(pr.nick)}</b><br><small>${esc(pr.message||'')} · ${esc(pr.status||'')}</small></div>`}).join('') : '<small>Todavía no tenés contactos. Buscá un nick arriba y pedile hablarle.</small>';
+  const box=document.getElementById('chatBox'); if(!selected){ box.innerHTML=`<div style="text-align:center;padding:30px">${buddiesHTML(120)}<h3 style="color:#0b4aa8">Elegí un contacto para chatear</h3><p>Solo podés hablar con quien te aceptó.</p></div>`; return; }
+  const convo=messages.filter(m=>(m.from_id===myId&&m.to_id===selectedId)||(m.from_id===selectedId&&m.to_id===myId));
+  box.innerHTML=`<b>Chat con ${esc(selected)}</b><div id="chat">${convo.map(m=> m.type==='nudge'? `<div style="text-align:center;background:#fff3a6;padding:6px;border-radius:20px">⚡ ${esc(m.from_nick)} te mandó un zumbido</div>` : `<div class="bubble ${m.from_id===myId?'mine':''}"><b>${esc(m.from_nick)}</b><br>${esc(m.text)}</div>`).join('')||'<p>Empezá la conversación.</p>'}</div>
+  <input class="field" id="draft" placeholder="Escribí..." onkeydown="if(event.key==='Enter')sendMsg()"><button class="btn2" onclick="sendMsg()">Enviar</button> <button class="btn2" onclick="sendMsg('nudge')">⚡ Zumbido</button>`;
+  const ch=document.getElementById('chat'); if(ch) ch.scrollTop=ch.scrollHeight;
+}
+async function searchNick(){
+  const q=document.getElementById('searchNick').value.trim(); if(!q) return;
+  const {data} = await sb.from('msn_profiles').select('*').ilike('nick',q).maybeSingle();
+  const res=document.getElementById('searchRes');
+  if(!data){ res.innerHTML='<div class="err">No existe ese nick.</div>'; return; }
+  if(data.id===myId){ res.innerHTML='<div class="err">Ese sos vos.</div>'; return; }
+  const already=contacts.find(c=> (c.requester_id===myId&&c.target_id===data.id)||(c.requester_id===data.id&&c.target_id===myId));
+  if(already && already.status==='accepted'){ res.innerHTML='<div class="ok">Ya es tu contacto.</div>'; return; }
+  if(already && already.status==='pending'){ res.innerHTML='<div class="ok">Ya le mandaste solicitud, falta que acepte.</div>'; return; }
+  res.innerHTML=`<div class="contact"><b>${esc(data.nick)}</b><br><button class="btn2" onclick="sendRequest('${data.id}')">Pedir hablarle</button></div>`;
+}
+async function sendRequest(targetId){
+  await sb.from('msn_contacts').insert({requester_id:myId,target_id:targetId,status:'pending'});
+  document.getElementById('searchRes').innerHTML='<div class="ok">Solicitud enviada. Si te acepta, queda como contacto.</div>'; loadAll();
+}
+async function respondReq(id,status){
+  await sb.from('msn_contacts').update({status}).eq('id',id);
+  if(status==='accepted') showToast(`${buddiesHTML(54)} <b>¡Nuevo contacto!</b> Ya podés chatear.`);
+  loadAll();
+}
+function selectChat(id,nick){ selected=nick; selectedId=id; renderMain(); }
+async function sendMsg(type='text'){
+  const d=document.getElementById('draft'); const text= type==='nudge'?'Te mandó un zumbido' : (d?.value||'').trim(); if(!text||!selectedId) return;
+  const ok=contacts.find(c=> (c.requester_id===myId&&c.target_id===selectedId)||(c.requester_id===selectedId&&c.target_id===myId));
+  if(!ok){ alert('Esa persona todavía no te aceptó. No se puede enviar el mensaje.'); return; }
+  await sb.from('msn_messages').insert({from_id:myId,from_nick:me.nick,to_id:selectedId,to_nick:selected,text,type});
+  if(d) d.value=''; loadAll();
+}
+async function logout(){ await sb.auth.signOut(); location.reload(); }
+</script></body></html>
